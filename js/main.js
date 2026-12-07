@@ -13,9 +13,39 @@
   pboxes.forEach(function(b){ b.addEventListener('mouseenter', function(){
     pboxes.forEach(function(o){ o.classList.toggle('active', o === b); }); }); });
 
-  /* Partner logos: duplicate the row once for a seamless loop */
+  /* Hero: phrases slide sideways, background fades along */
+  (function(){
+    var hero = document.getElementById('hero'), tr = document.getElementById('heroTrack'),
+        sl = tr.children, bgs = hero.querySelectorAll('.hero-bg img'), dots = document.getElementById('heroDots').children,
+        n = sl.length, at = 0, t = null, hover = false, x0 = null;
+    function load(){ bgs.forEach(function(i){ if(i.dataset.src){ i.src = i.dataset.src; i.removeAttribute('data-src'); } }); }
+    function play(){ clearTimeout(t); if(!reduce && !hover && !document.hidden) t = setTimeout(function(){ show(at+1); }, 6000); }
+    function show(i){
+      load(); at = (i+n)%n;
+      tr.style.transform = 'translateX(' + (-100*at) + '%)';
+      for(var k=0;k<n;k++){ var on = k === at;
+        sl[k].classList.toggle('on', on); bgs[k].classList.toggle('on', on); dots[k].classList.toggle('on', on);
+        dots[k].setAttribute('aria-current', on); }
+      play();
+    }
+    document.getElementById('heroPrev').addEventListener('click', function(){ show(at-1); });
+    document.getElementById('heroNext').addEventListener('click', function(){ show(at+1); });
+    [].forEach.call(dots, function(d,k){ d.addEventListener('click', function(){ show(k); }); });
+    var view = tr.parentNode;
+    view.addEventListener('mouseenter', function(){ hover = true; play(); });
+    view.addEventListener('mouseleave', function(){ hover = false; play(); });
+    hero.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; }, {passive:true});
+    hero.addEventListener('touchend', function(e){ if(x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      hover = false; if(Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1)); }, {passive:true});
+    document.addEventListener('visibilitychange', play);
+    document.readyState === 'complete' ? load() : addEventListener('load', load);
+    play();
+  })();
+
+  /* Partner logos: 4 copies of the row for a seamless loop on wide screens */
   var lrow = document.querySelector('.logos-row');
-  if(lrow){ [].slice.call(lrow.children).forEach(function(n){ var c = n.cloneNode(true); c.setAttribute('aria-hidden','true'); lrow.appendChild(c); }); }
+  if(lrow){ var base = [].slice.call(lrow.children);
+    for(var r = 0; r < 3; r++) base.forEach(function(n){ var c = n.cloneNode(true); c.setAttribute('aria-hidden','true'); lrow.appendChild(c); }); }
 
   /* Reveal on scroll + counters */
   function count(el){
@@ -33,12 +63,6 @@
     });
   }, {threshold:.15, rootMargin:'0px 0px -40px 0px'});
   document.querySelectorAll('.rv').forEach(function(el){ io.observe(el); });
-
-  /* Spotlight on dark boxes */
-  document.querySelectorAll('.sbox').forEach(function(b){
-    b.addEventListener('pointermove', function(e){ var r = b.getBoundingClientRect();
-      b.style.setProperty('--mx', (e.clientX-r.left)+'px'); b.style.setProperty('--my', (e.clientY-r.top)+'px'); });
-  });
 
   /* Image fallback: keep gradient if an image fails */
   document.querySelectorAll('.ph img, .hero-bg img').forEach(function(img){
@@ -101,10 +125,30 @@
   document.getElementById('leadForm').addEventListener('submit', function(e){
     e.preventDefault();
     var f = e.target, ok = true;
-    ['nome','cidade'].forEach(function(n){ var el = f[n]; var bad = !el.value.trim(); el.style.borderColor = bad ? '#E5484D' : ''; if(bad) ok = false; });
-    if(!ok){ (f.nome.value.trim() ? f.cidade : f.nome).focus(); return; }
+    var req = ['nome','phone','cidade'], first = null;
+    req.forEach(function(n){
+      var el = f[n], v = el.value.trim();
+      var bad = n === 'phone' ? v.replace(/\D/g,'').length < 10 : !v;
+      el.style.borderColor = bad ? '#E5484D' : '';
+      if(bad){ ok = false; if(!first) first = el; }
+    });
+    if(!ok){ first.focus(); return; }
+    /* Lead -> Umbrella CRM (Só Aço) */
+    if(!f._hp.value && window.UmbrellaTrack){
+      try{
+        window.UmbrellaTrack.submit({
+          name: f.nome.value.trim(),
+          phone: f.phone.value.trim(),
+          company: f.empresa.value.trim(),
+          city: f.cidade.value.trim(),
+          product: f.produto.value,
+          message: f.msg.value.trim()
+        });
+      }catch(err){}
+    }
     var msg = 'Olá, Só Aço! Quero um orçamento.%0A%0A' +
       '*Nome:* ' + encodeURIComponent(f.nome.value.trim()) + '%0A' +
+      '*WhatsApp:* ' + encodeURIComponent(f.phone.value.trim()) + '%0A' +
       (f.empresa.value.trim() ? '*Empresa:* ' + encodeURIComponent(f.empresa.value.trim()) + '%0A' : '') +
       '*Cidade:* ' + encodeURIComponent(f.cidade.value.trim()) + '%0A' +
       '*Interesse:* ' + encodeURIComponent(f.produto.value) +
