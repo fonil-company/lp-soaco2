@@ -8,24 +8,20 @@
   addEventListener('scroll', function(){ if(!ticking){ requestAnimationFrame(onScroll); ticking = true; } }, {passive:true});
   onScroll();
 
-  /* Problem boxes: highlight follows the pointer */
-  var pboxes = document.querySelectorAll('.pbox');
-  pboxes.forEach(function(b){ b.addEventListener('mouseenter', function(){
-    pboxes.forEach(function(o){ o.classList.toggle('active', o === b); }); }); });
-
   /* Hero: phrases slide sideways, background fades along */
   (function(){
     var hero = document.getElementById('hero'), tr = document.getElementById('heroTrack'),
         sl = tr.children, bgs = hero.querySelectorAll('.hero-bg img'), dots = document.getElementById('heroDots').children,
         n = sl.length, at = 0, t = null, hover = false, x0 = null;
     function load(){ bgs.forEach(function(i){ if(i.dataset.src){ i.src = i.dataset.src; i.removeAttribute('data-src'); } }); }
-    function play(){ clearTimeout(t); if(!reduce && !hover && !document.hidden) t = setTimeout(function(){ show(at+1); }, 6000); }
+    function play(){ clearTimeout(t); if(!reduce && !hover && !document.hidden) t = setTimeout(function(){ show(at+1); }, 5000); }
     function show(i){
       load(); at = (i+n)%n;
       tr.style.transform = 'translateX(' + (-100*at) + '%)';
       for(var k=0;k<n;k++){ var on = k === at;
-        sl[k].classList.toggle('on', on); bgs[k].classList.toggle('on', on); dots[k].classList.toggle('on', on);
+        sl[k].classList.toggle('on', on); dots[k].classList.toggle('on', on);
         dots[k].setAttribute('aria-current', on); }
+      for(var b=0;b<bgs.length;b++){ bgs[b].classList.toggle('on', b === at % bgs.length); }
       play();
     }
     document.getElementById('heroPrev').addEventListener('click', function(){ show(at-1); });
@@ -41,6 +37,35 @@
     document.readyState === 'complete' ? load() : addEventListener('load', load);
     play();
   })();
+
+  /* Gallery: coverflow carousel, auto every 4s */
+  (function(){
+    var root = document.getElementById('cf'); if(!root) return;
+    var cards = [].slice.call(root.querySelectorAll('.cf-card')), n = cards.length, at = 0, t = null, x0 = null, vis = false;
+    function render(){
+      cards.forEach(function(c,k){
+        var d = k - at; if(d > n/2) d -= n; if(d < -n/2) d += n;
+        c.setAttribute('data-p', Math.max(-3, Math.min(3, d)));
+        c.setAttribute('aria-hidden', d !== 0);
+      });
+    }
+    function play(){ clearInterval(t); if(!reduce && vis && !document.hidden) t = setInterval(function(){ go(at+1); }, 4000); }
+    function go(i){ at = (i + n) % n; render(); }
+    function nav(i){ go(i); play(); }
+    document.getElementById('cfPrev').addEventListener('click', function(){ nav(at-1); });
+    document.getElementById('cfNext').addEventListener('click', function(){ nav(at+1); });
+    cards.forEach(function(c,k){ c.addEventListener('click', function(){ if(k !== at) nav(k); }); });
+    root.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; }, {passive:true});
+    root.addEventListener('touchend', function(e){ if(x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if(Math.abs(dx) > 40) nav(at + (dx < 0 ? 1 : -1)); }, {passive:true});
+    document.addEventListener('visibilitychange', play);
+    new IntersectionObserver(function(en){ vis = en[0].isIntersecting; play(); }, {threshold:.2}).observe(root);
+    render();
+  })();
+
+  /* Reviews: duplicate cards so the phone feed loops seamlessly */
+  var rvt = document.getElementById('rvTrack');
+  if(rvt && !reduce){ [].slice.call(rvt.children).forEach(function(c){ var k = c.cloneNode(true); k.setAttribute('aria-hidden','true'); rvt.appendChild(k); }); }
 
   /* Partner logos: 4 copies of the row for a seamless loop on wide screens */
   var lrow = document.querySelector('.logos-row');
@@ -125,34 +150,35 @@
   document.getElementById('leadForm').addEventListener('submit', function(e){
     e.preventDefault();
     var f = e.target, ok = true;
-    var req = ['nome','phone','cidade'], first = null;
+    var req = ['nome','email','phone','cidade','estado','altura'], first = null;
     req.forEach(function(n){
       var el = f[n], v = el.value.trim();
-      var bad = n === 'phone' ? v.replace(/\D/g,'').length < 10 : !v;
+      var bad = n === 'phone' ? v.replace(/\D/g,'').length < 10 : n === 'email' ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) : !v;
       el.style.borderColor = bad ? '#E5484D' : '';
       if(bad){ ok = false; if(!first) first = el; }
     });
     if(!ok){ first.focus(); return; }
+    var nome = f.nome.value.trim(), email = f.email.value.trim(), tel = f.phone.value.trim(),
+        cidade = f.cidade.value.trim(), uf = f.estado.value, alt = f.altura.value;
     /* Lead -> Umbrella CRM (Só Aço) */
     if(!f._hp.value && window.UmbrellaTrack){
       try{
         window.UmbrellaTrack.submit({
-          name: f.nome.value.trim(),
-          phone: f.phone.value.trim(),
-          company: f.empresa.value.trim(),
-          city: f.cidade.value.trim(),
-          product: f.produto.value,
-          message: f.msg.value.trim()
+          name: nome,
+          email: email,
+          phone: tel,
+          city: cidade + ' - ' + uf,
+          state: uf,
+          message: 'Altura disponível para armazenamento: ' + alt
         });
       }catch(err){}
     }
     var msg = 'Olá, Só Aço! Quero um orçamento.%0A%0A' +
-      '*Nome:* ' + encodeURIComponent(f.nome.value.trim()) + '%0A' +
-      '*WhatsApp:* ' + encodeURIComponent(f.phone.value.trim()) + '%0A' +
-      (f.empresa.value.trim() ? '*Empresa:* ' + encodeURIComponent(f.empresa.value.trim()) + '%0A' : '') +
-      '*Cidade:* ' + encodeURIComponent(f.cidade.value.trim()) + '%0A' +
-      '*Interesse:* ' + encodeURIComponent(f.produto.value) +
-      (f.msg.value.trim() ? '%0A*Mensagem:* ' + encodeURIComponent(f.msg.value.trim()) : '');
+      '*Nome:* ' + encodeURIComponent(nome) + '%0A' +
+      '*E-mail:* ' + encodeURIComponent(email) + '%0A' +
+      '*WhatsApp:* ' + encodeURIComponent(tel) + '%0A' +
+      '*Cidade:* ' + encodeURIComponent(cidade + ' - ' + uf) + '%0A' +
+      '*Altura disponível:* ' + encodeURIComponent(alt);
     window.open('https://wa.me/' + WA + '?text=' + msg, '_blank', 'noopener');
   });
 
