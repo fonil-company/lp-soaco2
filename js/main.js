@@ -63,10 +63,6 @@
     render();
   })();
 
-  /* Reviews: duplicate cards so the phone feed loops seamlessly */
-  var rvt = document.getElementById('rvTrack');
-  if(rvt && !reduce){ [].slice.call(rvt.children).forEach(function(c){ var k = c.cloneNode(true); k.setAttribute('aria-hidden','true'); rvt.appendChild(k); }); }
-
   /* Partner logos: 4 copies of the row for a seamless loop on wide screens */
   var lrow = document.querySelector('.logos-row');
   if(lrow){ var base = [].slice.call(lrow.children);

@@ -220,33 +220,21 @@ section{position:relative}
 /* Avaliações — celular com comentários */
 .reviews{background:var(--navy);color:#B9C4D6;padding:120px 0;overflow:hidden}
 .reviews::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 400px at 25% 50%,rgba(255,173,0,.12),transparent 70%);pointer-events:none}
-.reviews-grid{position:relative;display:grid;grid-template-columns:1fr 1.1fr;gap:80px;align-items:center}
-.phone-wrap{position:relative;display:flex;justify-content:center}
-.phone{position:relative;z-index:2;width:300px;height:610px;padding:12px;border-radius:48px;background:linear-gradient(145deg,#2a2f37,#0b0d11);box-shadow:0 0 0 2px #3a404a,0 50px 80px -30px rgba(0,0,0,.7);transform:rotate(-4deg);transition:transform .8s var(--ease)}
-.phone:hover{transform:rotate(0) translateY(-6px)}
-.phone::before,.phone::after{content:"";position:absolute;right:-4px;width:4px;border-radius:0 3px 3px 0;background:#2a2f37}
-.phone::before{top:130px;height:60px}.phone::after{top:205px;height:40px}
-.phone-screen{position:relative;height:100%;border-radius:38px;overflow:hidden;background:#F5F6F8;display:flex;flex-direction:column}
-.phone-island{position:absolute;top:10px;left:50%;width:92px;height:26px;border-radius:20px;background:#000;transform:translateX(-50%);z-index:3}
-.ph-head{padding:50px 20px 16px;background:#fff;border-bottom:1px solid var(--line);text-align:center;position:relative;z-index:2}
-.ph-head small{display:block;font-size:.66rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.ph-head b{display:block;font-size:1rem;color:var(--ink);margin:2px 0 6px}
-.rv-feed{flex:1;overflow:hidden;position:relative;mask-image:linear-gradient(180deg,transparent,#000 6%,#000 90%,transparent);-webkit-mask-image:linear-gradient(180deg,transparent,#000 6%,#000 90%,transparent)}
-.rv-track{display:flex;flex-direction:column;padding:0 12px;animation:feed 26s linear infinite}
-.rv-feed:hover .rv-track{animation-play-state:paused}
-@keyframes feed{to{transform:translateY(-50%)}}
-.rv-card{margin-bottom:10px;background:#fff;border-radius:14px;padding:14px 14px 12px;box-shadow:0 4px 14px -8px rgba(14,17,22,.25);transition:transform .3s var(--ease)}
-.rv-card:hover{transform:scale(1.02)}
-.rv-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.rv-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.9rem}
-.rv-top b{display:block;font-size:.82rem;color:var(--ink);line-height:1.2}
-.rv-top small{font-size:.66rem;color:var(--muted)}
-.rv-stars{display:flex;align-items:center;gap:2px}
-.rv-stars svg{width:13px;height:13px;fill:#FBBC04}
-.rv-stars span{font-size:.64rem;color:var(--muted);margin-left:6px}
-.rv-stars.big{justify-content:center}.rv-stars.big svg{width:16px;height:16px}
-.rv-card p{font-size:.78rem;line-height:1.5;color:#3C4350;margin-top:6px}
-.phone-glow{position:absolute;z-index:1;width:340px;height:340px;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:var(--amber);opacity:.18;filter:blur(80px)}
+.reviews-grid{position:relative;display:grid;grid-template-columns:1fr 1.5fr;gap:56px;align-items:center}
+/* cards de avaliação estilo Google */
+.glist{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+.gcard{background:#fff;border-radius:16px;padding:24px 22px 22px;display:flex;flex-direction:column;box-shadow:0 24px 44px -26px rgba(0,0,0,.6);transition:opacity .8s var(--ease),transform .5s var(--ease),box-shadow .5s var(--ease)}
+.gcard:not(.in){transition-delay:var(--d,0s)}
+.gcard.in:hover{transform:translateY(-8px);box-shadow:0 34px 54px -24px rgba(0,0,0,.7)}
+.ghead{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.gav{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:1.05rem}
+.ghead b{display:block;font-size:.95rem;color:var(--ink);line-height:1.25}
+.ghead small{font-size:.76rem;color:var(--muted)}
+.gstars{display:flex;align-items:center;gap:3px;margin-bottom:14px}
+.gstars svg{width:17px;height:17px;fill:#FBBC04}
+.gstars .gver{width:15px;height:15px;fill:#4285F4;margin-left:6px}
+.gcard p{flex:1;font-size:.92rem;line-height:1.65;color:#4A5361;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:18px}
+.gsrc{font-size:.74rem;font-weight:600;color:var(--muted)}
 .reviews-text h2{color:var(--white);font-size:clamp(1.8rem,3.4vw,2.8rem);margin:14px 0 20px}
 .reviews-text .eyebrow{color:var(--amber)}
 .reviews-text p.big{font-size:1.05rem;color:#C9D3E3;margin-bottom:28px;max-width:520px}
@@ -358,8 +346,8 @@ section{position:relative}
   .hero-nav{display:none}
   .hero-dots{left:4%;transform:none}
   .cta-box{grid-template-columns:1fr;padding:50px 30px}
-  .reviews-grid{grid-template-columns:1fr;gap:60px}
-  .reviews-text{order:-1;text-align:center}
+  .reviews-grid{grid-template-columns:1fr;gap:50px}
+  .reviews-text{text-align:center}
   .reviews-text p.big,.reviews-text blockquote{margin-inline:auto;text-align:left}
   .rv-stats{justify-content:center}
 }
@@ -374,7 +362,9 @@ section{position:relative}
   .cf-card[data-p="1"]{--x:58%}.cf-card[data-p="-1"]{--x:-58%}
   .cf-card[data-p="2"],.cf-card[data-p="-2"]{opacity:0;pointer-events:none}
   .cf-arrow{width:40px;height:40px}
-  .phone{width:270px;height:550px}
+  .glist{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -4%;padding:6px 4% 28px;gap:14px;scrollbar-width:none}
+  .glist::-webkit-scrollbar{display:none}
+  .gcard{flex:0 0 78%;scroll-snap-align:center}
   .rv-stats{gap:24px}
   .plogo{width:180px;height:90px}
   .plogo img{height:46px;max-width:140px}
@@ -391,7 +381,6 @@ section{position:relative}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .rv{opacity:1;transform:none}
-  .rv-track{animation:none!important}.rv-feed{overflow-y:auto}
 }
 @media (max-width:380px){
   .hero .h-title{font-size:clamp(1.7rem,9.2vw,2.2rem)}
