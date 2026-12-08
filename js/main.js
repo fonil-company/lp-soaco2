@@ -142,8 +142,8 @@
     else if(started){ setPaused(true); }
   }, {threshold:.35}).observe(whyBody);
 
-  /* Lead form -> WhatsApp */
-  document.getElementById('leadForm').addEventListener('submit', function(e){
+  /* Lead form -> WhatsApp + CRMs */
+  document.getElementById('leadForm').addEventListener('submit', async function(e){
     e.preventDefault();
     var f = e.target, ok = true;
     var req = ['nome','email','phone','cidade','estado','altura'], first = null;
@@ -156,48 +156,74 @@
     if(!ok){ first.focus(); return; }
     var nome = f.nome.value.trim(), email = f.email.value.trim(), tel = f.phone.value.trim(),
         cidade = f.cidade.value.trim(), uf = f.estado.value, alt = f.altura.value;
-    /* Lead -> Umbrella CRM (via proxy /api/lead-umbrella; o token fica só no servidor) */
-    if(!f._hp.value){
-      try{
-        fetch('/api/lead-umbrella', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            nome: nome,
-            whatsapp: tel.replace(/\D/g, ''),
-            email: email,
-            cidade: cidade,
-            estado: uf,
-            altura: alt
-          }),
-          keepalive: true
-        }).catch(function(){});
-      }catch(err){}
-    }
-    /* Lead -> CRM Fonil (via proxy /api/lead; o token fica só no servidor) */
-    if(!f._hp.value){
-      try{
-        fetch('/api/lead', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            name: nome,
-            phone: tel.replace(/\D/g, ''),
-            email: email,
-            city: cidade,
-            state: uf
-          }),
-          keepalive: true
-        }).catch(function(){});
-      }catch(err){}
-    }
+    var submitButton = f.querySelector('button[type="submit"]');
+    var status = document.getElementById('leadStatus');
+    var phone = tel.replace(/\D/g, '');
     var msg = 'Olá, Só Aço! Quero um orçamento.%0A%0A' +
       '*Nome:* ' + encodeURIComponent(nome) + '%0A' +
       '*E-mail:* ' + encodeURIComponent(email) + '%0A' +
       '*WhatsApp:* ' + encodeURIComponent(tel) + '%0A' +
       '*Cidade:* ' + encodeURIComponent(cidade + ' - ' + uf) + '%0A' +
       '*Altura disponível:* ' + encodeURIComponent(alt);
+    /* Abre durante o clique para evitar bloqueio de pop-up enquanto aguardamos os CRMs. */
     window.open('https://wa.me/' + WA + '?text=' + msg, '_blank', 'noopener');
+
+    if(f._hp.value) return;
+    submitButton.disabled = true;
+    status.textContent = 'Enviando seus dados aos sistemas…';
+
+    function postLead(endpoint, payload, crmName){
+      return fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+        keepalive: true
+      }).then(function(response){
+        return response.text().then(function(detail){
+          if(!response.ok){
+            var error = new Error(crmName + ' respondeu HTTP ' + response.status);
+            error.status = response.status;
+            error.responseBody = detail ? detail.slice(0, 1000) : '';
+            throw error;
+          }
+          return {crm: crmName, status: response.status};
+        });
+      });
+    }
+
+    var deliveries = await Promise.allSettled([
+      postLead('/api/lead-umbrella', {
+        nome: nome,
+        whatsapp: phone,
+        email: email,
+        cidade: cidade,
+        estado: uf,
+        altura: alt
+      }, 'Umbrella'),
+      postLead('/api/lead', {
+        name: nome,
+        phone: phone,
+        email: email,
+        city: cidade,
+        state: uf
+      }, 'Fonil')
+    ]);
+
+    var failures = [];
+    deliveries.forEach(function(result){
+      if(result.status === 'fulfilled'){
+        console.info('[Leads] ' + result.value.crm + ' aceitou a requisição (HTTP ' + result.value.status + ').');
+      }else{
+        console.error('[Leads] Falha no envio:', result.reason);
+        failures.push(result.reason.message || 'erro de rede');
+      }
+    });
+    if(failures.length){
+      status.textContent = 'Não foi possível confirmar todos os envios: ' + failures.join(' · ') + '. Conclua o atendimento pelo WhatsApp e avise a equipe.';
+    }else{
+      status.textContent = 'Os dois sistemas aceitaram os dados. Conclua o atendimento pelo WhatsApp.';
+    }
+    submitButton.disabled = false;
   });
 
   /* WhatsApp tooltip nudge */
