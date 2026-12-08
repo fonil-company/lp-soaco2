@@ -148,89 +148,83 @@
   var submitButton = leadForm.querySelector('button[type="submit"]');
   var citySelect = leadForm.elements.cidade;
   var stateSelect = leadForm.elements.estado;
-  var citiesByState = null;
-  var citiesLoaded = false;
+  var citiesByState = window.SOACO_CITIES || {};
+  var delivered = {}; /* último envio aceito por endpoint: evita lead duplicado ao reenviar */
 
+  /* Só os dígitos, sem 0 inicial e sem o +55 de números colados/autopreenchidos */
+  function phoneDigits(value){
+    var digits = value.replace(/\D/g, '').replace(/^0+/, '');
+    if(digits.length > 11 && digits.indexOf('55') === 0) digits = digits.slice(2);
+    return digits.slice(0, 11);
+  }
+
+  /* Celular: (86) 99999-9999 · Fixo: (86) 3222-9999 */
   function formatPhone(value){
-    var digits = value.replace(/\D/g, '').slice(0, 11);
+    var digits = phoneDigits(value);
     if(!digits) return '';
     if(digits.length <= 2) return '(' + digits;
     var local = digits.slice(2);
-    var firstPartLength = digits.length > 10 ? 5 : 4;
+    var firstPartLength = local.charAt(0) === '9' || local.length > 8 ? 5 : 4;
     if(local.length <= firstPartLength) return '(' + digits.slice(0, 2) + ') ' + local;
     return '(' + digits.slice(0, 2) + ') ' + local.slice(0, firstPartLength) + '-' + local.slice(firstPartLength);
   }
 
-  function normalizeCity(value){
-    return value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  function validPhone(digits){
+    return /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])(9\d{8}|[2-5]\d{7})$/.test(digits) &&
+      !/^(\d)\1+$/.test(digits.slice(2));
   }
 
   function updateCityOptions(){
+    var cities = citiesByState[stateSelect.value] || [];
     citySelect.options.length = 0;
-    if(!stateSelect.value){
-      citySelect.add(new Option('Selecione o estado primeiro', ''));
-      citySelect.disabled = true;
-      return;
-    }
-    if(!citiesLoaded){
-      citySelect.add(new Option('Carregando cidades…', ''));
-      citySelect.disabled = true;
-      return;
-    }
-    citySelect.add(new Option('Selecione a cidade', ''));
-    (citiesByState[stateSelect.value] || []).forEach(function(city){
-      citySelect.add(new Option(city, city));
-    });
-    citySelect.disabled = false;
+    citySelect.add(new Option(stateSelect.value ? 'Selecione a cidade' : 'Selecione o estado primeiro', ''));
+    cities.forEach(function(city){ citySelect.add(new Option(city, city)); });
+    citySelect.disabled = !cities.length;
   }
 
   stateSelect.addEventListener('change', updateCityOptions);
   updateCityOptions();
+  /* O navegador pode restaurar o estado ao voltar/recarregar sem disparar "change" */
+  addEventListener('pageshow', function(){ if(stateSelect.value && citySelect.options.length < 2) updateCityOptions(); });
 
-  submitButton.disabled = true;
-  leadStatus.textContent = 'Preparando a validação das cidades…';
-  fetch('/js/cities.json?v=20261208d')
-    .then(function(response){ if(!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
-    .then(function(data){
-      citiesByState = data;
-      citiesLoaded = true;
-      updateCityOptions();
-      submitButton.disabled = false;
-      leadStatus.textContent = 'Seus dados são usados apenas para este atendimento.';
-    })
-    .catch(function(error){
-      console.error('[Formulário] Não foi possível carregar os municípios permitidos:', error);
-      leadStatus.textContent = 'Não foi possível carregar a validação de cidades. Recarregue a página para tentar novamente.';
-    });
+  function clearError(e){ e.target.style.borderColor = ''; e.target.removeAttribute('aria-invalid'); }
+  leadForm.addEventListener('input', clearError);
+  leadForm.addEventListener('change', clearError);
 
   leadForm.elements.nome.addEventListener('input', function(){
-    this.value = this.value.replace(/[^\p{L}\p{M}\s.'’-]/gu, '');
+    var clean = this.value.replace(/[^\p{L}\p{M}\s.'’-]/gu, '').replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+    if(clean === this.value) return;
+    var cursor = Math.max(0, this.selectionStart - (this.value.length - clean.length));
+    this.value = clean;
+    this.setSelectionRange(cursor, cursor);
+  });
+  leadForm.elements.email.addEventListener('blur', function(){
+    this.value = this.value.replace(/\s/g, '').toLowerCase();
   });
   leadForm.elements.phone.addEventListener('input', function(){
     var cursorDigits = this.value.slice(0, this.selectionStart).replace(/\D/g, '').length;
+    var atEnd = this.selectionStart === this.value.length;
     this.value = formatPhone(this.value);
     var cursor = 0, foundDigits = 0;
     while(cursor < this.value.length && foundDigits < cursorDigits){
       if(/\d/.test(this.value.charAt(cursor))) foundDigits++;
       cursor++;
     }
+    if(atEnd) cursor = this.value.length;
     this.setSelectionRange(cursor, cursor);
   });
   leadForm.addEventListener('submit', async function(e){
     e.preventDefault();
     var f = e.target, ok = true, firstError = '';
-    var req = ['nome','email','phone','cidade','estado','altura'], first = null;
+    var req = ['nome','email','phone','estado','cidade','altura'], first = null;
     req.forEach(function(n){
       var el = f[n], v = el.value.trim(), bad = !v, message = '';
-      if(n === 'nome' && v && !/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u.test(v)){
+      if(n === 'nome' && v && !/^\p{L}[\p{L}\p{M}\s.'’-]+$/u.test(v)){
         bad = true;
         message = 'Informe seu nome sem números.';
-      }else if(n === 'cidade' && v && citiesLoaded){
-        var stateCities = citiesByState[f.estado.value] || [];
-        if(!stateCities.some(function(city){ return normalizeCity(city) === normalizeCity(v); })){
-          bad = true;
-          message = 'Informe uma cidade pertencente ao estado selecionado (PI ou MA).';
-        }
+      }else if(n === 'cidade' && v && (citiesByState[f.estado.value] || []).indexOf(v) === -1){
+        bad = true;
+        message = 'Selecione uma cidade do estado escolhido.';
       }else if(n === 'email' && v){
         var localPart = v.split('@')[0] || '';
         if(!/^[^\s@.][^\s@]*@(?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,}$/i.test(v) || localPart.charAt(localPart.length - 1) === '.' || localPart.indexOf('..') !== -1){
@@ -238,23 +232,23 @@
           message = 'Informe um endereço de e-mail válido e completo.';
         }
       }else if(n === 'phone' && v){
-        var digits = v.replace(/\D/g, '');
-        if(formatPhone(v) !== v || (digits.length !== 10 && digits.length !== 11)){
+        if(!validPhone(phoneDigits(v))){
           bad = true;
-          message = 'Informe um telefone com DDD e 10 ou 11 números.';
+          message = 'Informe um telefone válido com DDD. Ex.: (86) 9 + 8 números.';
         }
       }
       if(bad && !message){
-        message = n === 'estado' ? 'Selecione PI ou MA.' : 'Preencha este campo.';
+        message = {estado:'Selecione PI ou MA.', cidade:'Selecione a cidade.', altura:'Selecione a altura disponível.'}[n] || 'Preencha este campo.';
       }
       el.style.borderColor = bad ? '#E5484D' : '';
+      el.setAttribute('aria-invalid', bad);
       if(bad){ ok = false; if(!first){ first = el; firstError = message; } }
     });
     if(!ok){ document.getElementById('leadStatus').textContent = firstError; first.focus(); return; }
-    var nome = f.nome.value.trim(), email = f.email.value.trim(), tel = f.phone.value.trim(),
+    var nome = f.nome.value.trim(), email = f.email.value.trim().toLowerCase(), tel = formatPhone(f.phone.value),
         cidade = f.cidade.value.trim(), uf = f.estado.value, alt = f.altura.value;
     var status = leadStatus;
-    var phone = tel.replace(/\D/g, '');
+    var phone = phoneDigits(tel);
     var msg = 'Olá, Só Aço! Quero um orçamento.%0A%0A' +
       '*Nome:* ' + encodeURIComponent(nome) + '%0A' +
       '*E-mail:* ' + encodeURIComponent(email) + '%0A' +
@@ -266,28 +260,24 @@
 
     if(f._hp.value) return;
     submitButton.disabled = true;
-    status.textContent = 'Enviando seus dados aos sistemas…';
+    status.textContent = 'Enviando seus dados…';
 
-    function postLead(endpoint, payload, crmName){
+    function postLead(endpoint, payload){
+      var body = JSON.stringify(payload);
+      if(delivered[endpoint] === body) return Promise.resolve();
       return fetch(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(payload),
+        body: body,
         keepalive: true
       }).then(function(response){
-        return response.text().then(function(detail){
-          if(!response.ok){
-            var error = new Error(crmName + ' respondeu HTTP ' + response.status);
-            error.status = response.status;
-            error.responseBody = detail ? detail.slice(0, 1000) : '';
-            throw error;
-          }
-          return {crm: crmName, status: response.status};
-        });
+        if(!response.ok) throw new Error(endpoint + ' respondeu HTTP ' + response.status);
+        delivered[endpoint] = body;
       });
     }
 
     var deliveries = await Promise.allSettled([
+      /* Umbrella */
       postLead('/api/lead-umbrella', {
         nome: nome,
         whatsapp: phone,
@@ -295,30 +285,22 @@
         cidade: cidade,
         estado: uf,
         altura: alt
-      }, 'Umbrella'),
+      }),
+      /* Fonil */
       postLead('/api/lead', {
         name: nome,
         phone: phone,
         email: email,
         city: cidade,
         state: uf
-      }, 'Fonil')
+      })
     ]);
 
-    var failures = [];
-    deliveries.forEach(function(result){
-      if(result.status === 'fulfilled'){
-        console.info('[Leads] ' + result.value.crm + ' aceitou a requisição (HTTP ' + result.value.status + ').');
-      }else{
-        console.error('[Leads] Falha no envio:', result.reason);
-        failures.push(result.reason.message || 'erro de rede');
-      }
-    });
-    if(failures.length){
-      status.textContent = 'Não foi possível confirmar todos os envios: ' + failures.join(' · ') + '. Conclua o atendimento pelo WhatsApp e avise a equipe.';
-    }else{
-      status.textContent = 'Os dois sistemas aceitaram os dados. Conclua o atendimento pelo WhatsApp.';
-    }
+    var failures = deliveries.filter(function(result){ return result.status === 'rejected'; });
+    failures.forEach(function(result){ console.error('[Leads] Falha no envio:', result.reason.message); });
+    status.textContent = failures.length
+      ? 'Não conseguimos confirmar o envio. Conclua o atendimento pelo WhatsApp.'
+      : 'Recebemos seus dados! Conclua o atendimento pelo WhatsApp.';
     submitButton.disabled = false;
   });
 

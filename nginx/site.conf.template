@@ -1,14 +1,40 @@
 # Este arquivo é um TEMPLATE: no start do container a imagem do Nginx
-# troca o marcador do token pela variável de ambiente CRM_WEBHOOK_TOKEN e grava em /etc/nginx/conf.d/site.conf.
+# troca os marcadores pelas variáveis CRM_WEBHOOK_TOKEN e UMBRELLA_WEBHOOK_TOKEN e grava em /etc/nginx/conf.d/site.conf.
 # O token NUNCA deve ser escrito aqui nem em outro arquivo do repositório.
 
-# Limite por IP (usa X-Forwarded-For quando há proxy/load balancer na frente)
-map $http_x_forwarded_for $lead_client {
-    default $http_x_forwarded_for;
-    ""      $binary_remote_addr;
+# IP real do visitante: X-Forwarded-For só é aceito quando vem de proxy em rede privada
+# (Traefik, load balancer do painel). Vindo direto da internet é ignorado, pois pode ser forjado.
+set_real_ip_from 127.0.0.0/8;
+set_real_ip_from 10.0.0.0/8;
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 192.168.0.0/16;
+set_real_ip_from fc00::/7;
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+
+# Limite de envios por IP
+limit_req_zone $binary_remote_addr zone=lead:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=lead_umb:10m rate=10r/m;
+
+# Envio de lead: só JSON e nunca disparado por outro site
+map $content_type $lead_bad_type {
+    default                1;
+    "~*^application/json"  0;
 }
-limit_req_zone $lead_client zone=lead:10m rate=10r/m;
-limit_req_zone $lead_client zone=lead_umb:10m rate=10r/m;
+map $http_sec_fetch_site $lead_cross_site {
+    default     0;
+    cross-site  1;
+}
+
+map $uri $cache_policy {
+    default       "";
+    /index.html   "no-cache";
+    "~^/api/"     "no-store";
+    "~*\.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?)$"  "public, max-age=2592000";
+}
+
+# Log dos envios sem token e sem dados pessoais do formulário
+log_format lead '$remote_addr [$time_local] $request_method $uri $status crm=$upstream_status tempo=$request_time';
 
 server {
     listen 80;
@@ -29,63 +55,76 @@ server {
     gzip_proxied any;
     gzip_types text/plain text/css application/javascript text/javascript application/json image/svg+xml;
 
-    # Segurança básica
+    # Cabeçalhos: todos ficam aqui. Um add_header dentro de um location anularia estes.
+    add_header Cache-Control $cache_policy;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    # Ao incluir nova ferramenta externa (GTM, chat etc.), libere o domínio dela aqui.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://connect.facebook.net https://crm-api.umbrellaecosystem.com.br; connect-src 'self' https://connect.facebook.net https://www.facebook.com https://crm-api.umbrellaecosystem.com.br; img-src 'self' data: https://images.unsplash.com https://www.facebook.com https://connect.facebook.net; style-src 'self' 'unsafe-inline'; frame-src https://www.facebook.com; form-action 'self' https://www.facebook.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'" always;
 
-    # HTML: sempre buscar a versão mais nova
-    location = /index.html {
-        add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-    }
-
-    # CSS, JS e imagens: cache de 30 dias no navegador
+    # CSS, JS e imagens
     location ~* \.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?)$ {
-        add_header Cache-Control "public, max-age=2592000" always;
-        add_header X-Content-Type-Options "nosniff" always;
         access_log off;
         try_files $uri =404;
     }
 
-    # Proxy do formulário -> webhook de leads do CRM (token fica só no servidor)
+    # ===== Proxy dos CRMs (tokens ficam só no servidor) =====
+    proxy_http_version 1.1;
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 10s;
+
+    # Confere o certificado do CRM antes de enviar token e dados do lead
+    proxy_ssl_server_name on;
+    proxy_ssl_protocols TLSv1.2 TLSv1.3;
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 5;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+    # Erros e redirecionamentos do CRM não chegam ao navegador (poderiam conter o token)
+    proxy_hide_header Set-Cookie;
+    proxy_intercept_errors on;
+
+    # Fonil
     location = /api/lead {
+        if ($lead_bad_type) { return 415; }
+        if ($lead_cross_site) { return 403; }
         limit_except POST { deny all; }
         limit_req zone=lead burst=5 nodelay;
         limit_req_status 429;
         client_max_body_size 8k;
+        access_log /var/log/nginx/access.log lead;
+        error_log /dev/null; # o error_log gravaria a URL do CRM com o token
+        error_page 301 302 303 307 308 =502 @lead_error;
+        error_page 400 401 403 404 405 409 410 413 415 422 429 500 502 503 504 @lead_error;
 
         proxy_pass https://crm.fonilgroup.com.br/api/webhooks/leads/${CRM_WEBHOOK_TOKEN};
-        proxy_ssl_server_name on;
-        proxy_http_version 1.1;
-        proxy_set_header Host crm.fonilgroup.com.br;
-        proxy_set_header Content-Type $content_type;
-        proxy_set_header Cookie "";
-        proxy_set_header Authorization "";
-        proxy_connect_timeout 5s;
-        proxy_read_timeout 10s;
-        access_log off;
     }
 
-    # Proxy do formulário -> webhook de entrada do Umbrella CRM (token fica só no servidor)
+    # Umbrella
     location = /api/lead-umbrella {
+        if ($lead_bad_type) { return 415; }
+        if ($lead_cross_site) { return 403; }
         limit_except POST { deny all; }
         limit_req zone=lead_umb burst=5 nodelay;
         limit_req_status 429;
         client_max_body_size 8k;
+        access_log /var/log/nginx/access.log lead;
+        error_log /dev/null;
+        error_page 301 302 303 307 308 =502 @lead_error;
+        error_page 400 401 403 404 405 409 410 413 415 422 429 500 502 503 504 @lead_error;
 
         proxy_pass https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/${UMBRELLA_WEBHOOK_TOKEN};
-        proxy_ssl_server_name on;
-        proxy_http_version 1.1;
-        proxy_set_header Host crm-api.umbrellaecosystem.com.br;
-        proxy_set_header Content-Type $content_type;
-        proxy_set_header Cookie "";
-        proxy_set_header Authorization "";
-        proxy_connect_timeout 5s;
-        proxy_read_timeout 10s;
-        access_log off;
+    }
+
+    location @lead_error {
+        access_log /var/log/nginx/access.log lead;
+        default_type application/json;
+        return 502 '{"ok":false}';
     }
 
     location / {

@@ -6,3 +6,5 @@ Dockerfile
 *.md
 Thumbs.db
 desktop.ini
+.env
+.env.*

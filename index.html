@@ -15,18 +15,7 @@
 <link rel="stylesheet" href="css/style.css?v=20261208b">
 
 <!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '1063603920051123');
-fbq('track', 'PageView');
-</script>
+<script src="js/pixel.js?v=20261208f"></script>
 <noscript><img height="1" width="1" style="display:none"
 src="https://www.facebook.com/tr?id=1063603920051123&ev=PageView&noscript=1"
 /></noscript>
@@ -367,15 +356,15 @@ src="https://www.facebook.com/tr?id=1063603920051123&ev=PageView&noscript=1"
       </div>
       <form class="form brk" id="leadForm" novalidate>
         <h3>Preencha as informações de contato</h3>
-        <div><label for="f-nome">Nome</label><input id="f-nome" name="nome" required autocomplete="name" maxlength="80" placeholder="Como podemos te chamar?"></div>
-        <div><label for="f-email">E-mail</label><input id="f-email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="seuemail@empresa.com.br"></div>
-        <div><label for="f-tel">WhatsApp</label><input id="f-tel" name="phone" type="tel" required autocomplete="tel" inputmode="numeric" maxlength="15" placeholder="(86) 99999-9999"></div>
+        <div><label for="f-nome">Nome</label><input id="f-nome" name="nome" required autocomplete="name" minlength="2" maxlength="80" placeholder="Como podemos te chamar?"></div>
+        <div><label for="f-email">E-mail</label><input id="f-email" name="email" type="email" required autocomplete="email" inputmode="email" maxlength="120" placeholder="seuemail@empresa.com.br"></div>
+        <div><label for="f-tel">WhatsApp</label><input id="f-tel" name="phone" type="tel" required autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(86) 99999-9999"></div>
         <input type="text" name="_hp" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="row2">
-          <div><label for="f-cid">Cidade</label><select id="f-cid" name="cidade" required disabled><option value="" selected>Selecione o estado primeiro</option></select></div>
           <div><label for="f-uf">Estado</label>
             <select id="f-uf" name="estado" required><option value="" selected disabled>Selecione</option><option>PI</option><option>MA</option></select>
           </div>
+          <div><label for="f-cid">Cidade</label><select id="f-cid" name="cidade" required disabled><option value="" selected>Selecione o estado primeiro</option></select></div>
         </div>
         <div><label for="f-alt">Altura disponível para armazenamento</label>
           <select id="f-alt" name="altura" required>
@@ -437,6 +426,7 @@ src="https://www.facebook.com/tr?id=1063603920051123&ev=PageView&noscript=1"
 
 <a href="https://wa.me/5586988755719?text=Ol%C3%A1!%20Vim%20pelo%20site%20e%20quero%20um%20or%C3%A7amento." target="_blank" rel="noopener" class="wa" id="wa" aria-label="Falar no WhatsApp"><span class="tip">Fale com a fábrica agora</span><svg><use href="#i-wa"/></svg></a>
 
-<script src="js/main.js?v=20261208e" defer></script>
+<script src="js/cities.js?v=20261208f" defer></script>
+<script src="js/main.js?v=20261208f" defer></script>
 </body>
 </html>

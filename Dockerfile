@@ -5,6 +5,9 @@ FROM nginx:1.27-alpine
 RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx/site.conf.template /etc/nginx/templates/site.conf.template
 
+# Autoridades certificadoras: o Nginx valida o certificado HTTPS dos CRMs
+RUN apk add --no-cache ca-certificates
+
 # Arquivos do site
 COPY index.html /usr/share/nginx/html/
 COPY css/ /usr/share/nginx/html/css/
