@@ -97,12 +97,12 @@
       track = document.getElementById('track'),
       whyBody = document.getElementById('whyBody'),
       stepsEl = document.getElementById('steps'),
-      cur = 0, DUR = 6500, timer = null, paused = false, started = false, loaded = false;
+      cur = 0, DUR = 4000, timer = null, paused = false, started = false, loaded = false;
 
   function loadAll(){ if(loaded) return; loaded = true;
     document.querySelectorAll('#stack img[data-src]').forEach(function(img){ img.src = img.dataset.src; img.removeAttribute('data-src'); });
   }
-  function setTrack(i){ track.style.transform = 'scaleX(' + (i/(steps.length-1)) + ')'; }
+  function setTrack(){}
 
   function go(i, user){
     if(i === cur) return;
