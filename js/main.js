@@ -143,21 +143,92 @@
   }, {threshold:.35}).observe(whyBody);
 
   /* Lead form -> WhatsApp + CRMs */
-  document.getElementById('leadForm').addEventListener('submit', async function(e){
+  var leadForm = document.getElementById('leadForm');
+  var leadStatus = document.getElementById('leadStatus');
+  var submitButton = leadForm.querySelector('button[type="submit"]');
+  var citiesByState = null;
+  var citiesLoaded = false;
+
+  function formatPhone(value){
+    var digits = value.replace(/\D/g, '').slice(0, 11);
+    if(!digits) return '';
+    if(digits.length <= 2) return '(' + digits;
+    var local = digits.slice(2);
+    var firstPartLength = digits.length > 10 ? 5 : 4;
+    if(local.length <= firstPartLength) return '(' + digits.slice(0, 2) + ') ' + local;
+    return '(' + digits.slice(0, 2) + ') ' + local.slice(0, firstPartLength) + '-' + local.slice(firstPartLength);
+  }
+
+  function normalizeCity(value){
+    return value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  }
+
+  submitButton.disabled = true;
+  leadStatus.textContent = 'Preparando a validação das cidades…';
+  fetch('/js/cities.json?v=20261208d')
+    .then(function(response){ if(!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
+    .then(function(data){
+      citiesByState = data;
+      citiesLoaded = true;
+      submitButton.disabled = false;
+      leadStatus.textContent = 'Seus dados são usados apenas para este atendimento.';
+    })
+    .catch(function(error){
+      console.error('[Formulário] Não foi possível carregar os municípios permitidos:', error);
+      leadStatus.textContent = 'Não foi possível carregar a validação de cidades. Recarregue a página para tentar novamente.';
+    });
+
+  leadForm.elements.nome.addEventListener('input', function(){
+    this.value = this.value.replace(/[^\p{L}\p{M}\s.'’-]/gu, '');
+  });
+  leadForm.elements.phone.addEventListener('input', function(){
+    var cursorDigits = this.value.slice(0, this.selectionStart).replace(/\D/g, '').length;
+    this.value = formatPhone(this.value);
+    var cursor = 0, foundDigits = 0;
+    while(cursor < this.value.length && foundDigits < cursorDigits){
+      if(/\d/.test(this.value.charAt(cursor))) foundDigits++;
+      cursor++;
+    }
+    this.setSelectionRange(cursor, cursor);
+  });
+  leadForm.addEventListener('submit', async function(e){
     e.preventDefault();
-    var f = e.target, ok = true;
+    var f = e.target, ok = true, firstError = '';
     var req = ['nome','email','phone','cidade','estado','altura'], first = null;
     req.forEach(function(n){
-      var el = f[n], v = el.value.trim();
-      var bad = n === 'phone' ? v.replace(/\D/g,'').length < 10 : n === 'email' ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) : !v;
+      var el = f[n], v = el.value.trim(), bad = !v, message = '';
+      if(n === 'nome' && v && !/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u.test(v)){
+        bad = true;
+        message = 'Informe seu nome sem números.';
+      }else if(n === 'cidade' && v && citiesLoaded){
+        var stateCities = citiesByState[f.estado.value] || [];
+        if(!stateCities.some(function(city){ return normalizeCity(city) === normalizeCity(v); })){
+          bad = true;
+          message = 'Informe uma cidade pertencente ao estado selecionado (PI ou MA).';
+        }
+      }else if(n === 'email' && v){
+        var localPart = v.split('@')[0] || '';
+        if(!/^[^\s@.][^\s@]*@(?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,}$/i.test(v) || localPart.charAt(localPart.length - 1) === '.' || localPart.indexOf('..') !== -1){
+          bad = true;
+          message = 'Informe um endereço de e-mail válido e completo.';
+        }
+      }else if(n === 'phone' && v){
+        var digits = v.replace(/\D/g, '');
+        if(formatPhone(v) !== v || (digits.length !== 10 && digits.length !== 11)){
+          bad = true;
+          message = 'Informe um telefone com DDD e 10 ou 11 números.';
+        }
+      }
+      if(bad && !message){
+        message = n === 'estado' ? 'Selecione PI ou MA.' : 'Preencha este campo.';
+      }
       el.style.borderColor = bad ? '#E5484D' : '';
-      if(bad){ ok = false; if(!first) first = el; }
+      if(bad){ ok = false; if(!first){ first = el; firstError = message; } }
     });
-    if(!ok){ first.focus(); return; }
+    if(!ok){ document.getElementById('leadStatus').textContent = firstError; first.focus(); return; }
     var nome = f.nome.value.trim(), email = f.email.value.trim(), tel = f.phone.value.trim(),
         cidade = f.cidade.value.trim(), uf = f.estado.value, alt = f.altura.value;
-    var submitButton = f.querySelector('button[type="submit"]');
-    var status = document.getElementById('leadStatus');
+    var status = leadStatus;
     var phone = tel.replace(/\D/g, '');
     var msg = 'Olá, Só Aço! Quero um orçamento.%0A%0A' +
       '*Nome:* ' + encodeURIComponent(nome) + '%0A' +

@@ -367,14 +367,14 @@ src="https://www.facebook.com/tr?id=1063603920051123&ev=PageView&noscript=1"
       </div>
       <form class="form brk" id="leadForm" novalidate>
         <h3>Preencha as informações de contato</h3>
-        <div><label for="f-nome">Nome</label><input id="f-nome" name="nome" required autocomplete="name" placeholder="Como podemos te chamar?"></div>
+        <div><label for="f-nome">Nome</label><input id="f-nome" name="nome" required autocomplete="name" maxlength="80" placeholder="Como podemos te chamar?"></div>
         <div><label for="f-email">E-mail</label><input id="f-email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="seuemail@empresa.com.br"></div>
-        <div><label for="f-tel">WhatsApp</label><input id="f-tel" name="phone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="(86) 9 0000-0000"></div>
+        <div><label for="f-tel">WhatsApp</label><input id="f-tel" name="phone" type="tel" required autocomplete="tel" inputmode="numeric" maxlength="15" placeholder="(86) 99999-9999"></div>
         <input type="text" name="_hp" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="row2">
-          <div><label for="f-cid">Cidade</label><input id="f-cid" name="cidade" required autocomplete="address-level2" placeholder="Ex.: Teresina"></div>
+          <div><label for="f-cid">Cidade</label><input id="f-cid" name="cidade" type="text" required autocomplete="address-level2" placeholder="Digite sua cidade"></div>
           <div><label for="f-uf">Estado</label>
-            <select id="f-uf" name="estado" required><option value="" selected disabled>Selecione</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select>
+            <select id="f-uf" name="estado" required><option value="" selected disabled>Selecione</option><option>PI</option><option>MA</option></select>
           </div>
         </div>
         <div><label for="f-alt">Altura disponível para armazenamento</label>
@@ -437,6 +437,6 @@ src="https://www.facebook.com/tr?id=1063603920051123&ev=PageView&noscript=1"
 
 <a href="https://wa.me/5586988755719?text=Ol%C3%A1!%20Vim%20pelo%20site%20e%20quero%20um%20or%C3%A7amento." target="_blank" rel="noopener" class="wa" id="wa" aria-label="Falar no WhatsApp"><span class="tip">Fale com a fábrica agora</span><svg><use href="#i-wa"/></svg></a>
 
-<script src="js/main.js?v=20261208b" defer></script>
+<script src="js/main.js?v=20261208e" defer></script>
 </body>
 </html>
