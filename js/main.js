@@ -169,6 +169,17 @@
         });
       }catch(err){}
     }
+    /* Lead -> CRM Fonil Group (webhook via /api/lead) */
+    if(!f._hp.value){
+      try{
+        fetch('/api/lead', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ name: nome, phone: tel.replace(/\D/g,''), email: email, city: cidade, state: uf }),
+          keepalive: true
+        }).catch(function(){});
+      }catch(err){}
+    }
     var msg = 'Olá, Só Aço! Quero um orçamento.%0A%0A' +
       '*Nome:* ' + encodeURIComponent(nome) + '%0A' +
       '*E-mail:* ' + encodeURIComponent(email) + '%0A' +
