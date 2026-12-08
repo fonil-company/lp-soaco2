@@ -71,6 +71,7 @@ h1,h2,h3,h4{font-family:'Monda',sans-serif;text-transform:uppercase;color:var(--
 .hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.08);transition:opacity 1.2s ease,transform 8s ease-out}
 .hero-bg img.on{opacity:1;transform:none}
 .hero-bg img:nth-child(3){top:-22%;height:122%}
+.hero-bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero-bg::after{content:"";position:absolute;inset:0;background:
   linear-gradient(100deg,rgba(4,30,66,.95) 0%,rgba(4,30,66,.8) 45%,rgba(4,30,66,.4) 100%),
   linear-gradient(0deg,rgba(0,13,32,.9) 0%,transparent 40%)}
