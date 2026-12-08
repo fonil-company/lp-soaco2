@@ -156,17 +156,22 @@
     if(!ok){ first.focus(); return; }
     var nome = f.nome.value.trim(), email = f.email.value.trim(), tel = f.phone.value.trim(),
         cidade = f.cidade.value.trim(), uf = f.estado.value, alt = f.altura.value;
-    /* Lead -> Umbrella CRM (Só Aço) */
-    if(!f._hp.value && window.UmbrellaTrack){
+    /* Lead -> Umbrella CRM (via proxy /api/lead-umbrella; o token fica só no servidor) */
+    if(!f._hp.value){
       try{
-        window.UmbrellaTrack.submit({
-          name: nome,
-          email: email,
-          phone: tel,
-          city: cidade + ' - ' + uf,
-          state: uf,
-          message: 'Altura disponível para armazenamento: ' + alt
-        });
+        fetch('/api/lead-umbrella', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            nome: nome,
+            whatsapp: tel.replace(/\D/g, ''),
+            email: email,
+            cidade: cidade,
+            estado: uf,
+            altura: alt
+          }),
+          keepalive: true
+        }).catch(function(){});
       }catch(err){}
     }
     /* Lead -> CRM Fonil (via proxy /api/lead; o token fica só no servidor) */
