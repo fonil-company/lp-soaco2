@@ -1,11 +1,9 @@
 FROM nginx:1.27-alpine
 
-# Configuração própria (gzip + cache + proxy do webhook)
+# Configuração própria (gzip + cache + proxy do CRM).
+# Vai como template: o Nginx troca ${CRM_WEBHOOK_TOKEN} pela variável de ambiente ao iniciar.
 RUN rm /etc/nginx/conf.d/default.conf
-COPY nginx.conf /etc/nginx/templates/site.conf.template
-
-# Token do webhook do CRM Fonil Group (pode ser sobrescrito pela variável de ambiente FONIL_WEBHOOK_TOKEN no painel)
-ENV FONIL_WEBHOOK_TOKEN=REMOVIDO
+COPY nginx/site.conf.template /etc/nginx/templates/site.conf.template
 
 # Arquivos do site
 COPY index.html /usr/share/nginx/html/

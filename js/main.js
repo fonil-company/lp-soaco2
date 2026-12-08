@@ -169,13 +169,19 @@
         });
       }catch(err){}
     }
-    /* Lead -> CRM Fonil Group (webhook via /api/lead) */
+    /* Lead -> CRM Fonil (via proxy /api/lead; o token fica só no servidor) */
     if(!f._hp.value){
       try{
         fetch('/api/lead', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ name: nome, phone: tel.replace(/\D/g,''), email: email, city: cidade, state: uf }),
+          body: JSON.stringify({
+            name: nome,
+            phone: tel.replace(/\D/g, ''),
+            email: email,
+            city: cidade,
+            state: uf
+          }),
           keepalive: true
         }).catch(function(){});
       }catch(err){}

@@ -1,0 +1,74 @@
+# Este arquivo é um TEMPLATE: no start do container a imagem do Nginx
+# troca o marcador do token pela variável de ambiente CRM_WEBHOOK_TOKEN e grava em /etc/nginx/conf.d/site.conf.
+# O token NUNCA deve ser escrito aqui nem em outro arquivo do repositório.
+
+# Limite por IP (usa X-Forwarded-For quando há proxy/load balancer na frente)
+map $http_x_forwarded_for $lead_client {
+    default $http_x_forwarded_for;
+    ""      $binary_remote_addr;
+}
+limit_req_zone $lead_client zone=lead:10m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    charset utf-8;
+
+    server_tokens off;
+
+    # Compressão
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 256;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/plain text/css application/javascript text/javascript application/json image/svg+xml;
+
+    # Segurança básica
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+
+    # HTML: sempre buscar a versão mais nova
+    location = /index.html {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+    }
+
+    # CSS, JS e imagens: cache de 30 dias no navegador
+    location ~* \.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?)$ {
+        add_header Cache-Control "public, max-age=2592000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        access_log off;
+        try_files $uri =404;
+    }
+
+    # Proxy do formulário -> webhook de leads do CRM (token fica só no servidor)
+    location = /api/lead {
+        limit_except POST { deny all; }
+        limit_req zone=lead burst=5 nodelay;
+        limit_req_status 429;
+        client_max_body_size 8k;
+
+        proxy_pass https://crm.fonilgroup.com.br/api/webhooks/leads/${CRM_WEBHOOK_TOKEN};
+        proxy_ssl_server_name on;
+        proxy_http_version 1.1;
+        proxy_set_header Host crm.fonilgroup.com.br;
+        proxy_set_header Content-Type $content_type;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+        access_log off;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
