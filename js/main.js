@@ -8,6 +8,20 @@
   addEventListener('scroll', function(){ if(!ticking){ requestAnimationFrame(onScroll); ticking = true; } }, {passive:true});
   onScroll();
 
+  /* Vídeo do topo: começa depois da página carregada; até lá aparece a capa (poster).
+     Celular em pé usa um arquivo menor, só com a faixa central que cabe na tela. */
+  (function(){
+    var v = document.getElementById('heroVideo'), net = navigator.connection;
+    if(!v || reduce || (net && net.saveData)) return;
+    function play(){ return v.play() || Promise.resolve(); }
+    function start(){
+      v.src = matchMedia('(max-width:900px) and (orientation:portrait)').matches ? v.dataset.srcCelular : v.dataset.src;
+      /* alguns celulares (ex.: iPhone em pouca energia) só liberam o vídeo após um toque */
+      play().catch(function(){ addEventListener('touchend', function(){ play().catch(function(){}); }, {once:true, passive:true}); });
+    }
+    document.readyState === 'complete' ? start() : addEventListener('load', start);
+  })();
+
   /* Hero: phrases slide sideways, background fades along */
   (function(){
     var hero = document.getElementById('hero'), tr = document.getElementById('heroTrack'),

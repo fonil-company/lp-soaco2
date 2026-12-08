@@ -30,7 +30,7 @@ map $uri $cache_policy {
     default       "";
     /index.html   "no-cache";
     "~^/api/"     "no-store";
-    "~*\.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?)$"  "public, max-age=2592000";
+    "~*\.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?|mp4)$"  "public, max-age=2592000";
 }
 
 # Log dos envios sem token e sem dados pessoais do formulário
@@ -65,8 +65,8 @@ server {
     # Ao incluir nova ferramenta externa (GTM, chat etc.), libere o domínio dela aqui.
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://connect.facebook.net https://crm-api.umbrellaecosystem.com.br; connect-src 'self' https://connect.facebook.net https://www.facebook.com https://crm-api.umbrellaecosystem.com.br; img-src 'self' data: https://images.unsplash.com https://www.facebook.com https://connect.facebook.net; style-src 'self' 'unsafe-inline'; frame-src https://www.facebook.com; form-action 'self' https://www.facebook.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'" always;
 
-    # CSS, JS e imagens
-    location ~* \.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?)$ {
+    # CSS, JS, imagens e vídeo
+    location ~* \.(?:css|js|png|jpe?g|webp|avif|svg|ico|woff2?|mp4)$ {
         access_log off;
         try_files $uri =404;
     }
