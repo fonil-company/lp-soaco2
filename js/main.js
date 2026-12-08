@@ -146,6 +146,8 @@
   var leadForm = document.getElementById('leadForm');
   var leadStatus = document.getElementById('leadStatus');
   var submitButton = leadForm.querySelector('button[type="submit"]');
+  var citySelect = leadForm.elements.cidade;
+  var stateSelect = leadForm.elements.estado;
   var citiesByState = null;
   var citiesLoaded = false;
 
@@ -163,6 +165,28 @@
     return value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
   }
 
+  function updateCityOptions(){
+    citySelect.options.length = 0;
+    if(!stateSelect.value){
+      citySelect.add(new Option('Selecione o estado primeiro', ''));
+      citySelect.disabled = true;
+      return;
+    }
+    if(!citiesLoaded){
+      citySelect.add(new Option('Carregando cidades…', ''));
+      citySelect.disabled = true;
+      return;
+    }
+    citySelect.add(new Option('Selecione a cidade', ''));
+    (citiesByState[stateSelect.value] || []).forEach(function(city){
+      citySelect.add(new Option(city, city));
+    });
+    citySelect.disabled = false;
+  }
+
+  stateSelect.addEventListener('change', updateCityOptions);
+  updateCityOptions();
+
   submitButton.disabled = true;
   leadStatus.textContent = 'Preparando a validação das cidades…';
   fetch('/js/cities.json?v=20261208d')
@@ -170,6 +194,7 @@
     .then(function(data){
       citiesByState = data;
       citiesLoaded = true;
+      updateCityOptions();
       submitButton.disabled = false;
       leadStatus.textContent = 'Seus dados são usados apenas para este atendimento.';
     })
