@@ -3,8 +3,16 @@
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* Header on scroll (rAF throttled) */
-  var header = document.getElementById('header'), ticking = false;
-  function onScroll(){ header.classList.toggle('scrolled', scrollY > 80); ticking = false; }
+  /* A logo diminui durante a rolagem e já sumiu antes de acabar o topo (dobra 2) */
+  var header = document.getElementById('header'), hero = document.getElementById('hero'), ticking = false;
+  var logo = header.querySelector('.logo');
+  function onScroll(){
+    var end = (hero ? hero.offsetHeight : innerHeight) * 0.85;
+    var s = Math.max(0, 1 - scrollY / end);
+    logo.style.transform = 'scale(' + s + ')';
+    header.style.visibility = s ? '' : 'hidden';
+    ticking = false;
+  }
   addEventListener('scroll', function(){ if(!ticking){ requestAnimationFrame(onScroll); ticking = true; } }, {passive:true});
   onScroll();
 

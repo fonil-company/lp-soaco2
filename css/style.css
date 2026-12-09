@@ -62,12 +62,10 @@ h1,h2,h3,h4{font-family:'Monda',sans-serif;text-transform:uppercase;color:var(--
 
 /* Header (logo only) */
 .header-wrap{position:absolute;left:0;right:0;z-index:50}
-.header{position:sticky;top:0;z-index:50;background:var(--navy);border-bottom:3px solid var(--royal);transition:box-shadow .35s}
-.header.scrolled{position:fixed;left:0;right:0;box-shadow:0 8px 30px -12px rgba(0,0,0,.5)}
-.header .container{display:flex;align-items:center;padding:18px 0;transition:padding .35s}
-.header.scrolled .container{padding:12px 0}
-.logo img{height:48px;width:auto;transition:height .35s}
-.header.scrolled .logo img{height:38px}
+.header{position:fixed;top:0;left:0;right:0;z-index:50;pointer-events:none;background:transparent}
+.header .container{display:flex;align-items:center;padding:18px 0}
+.logo{pointer-events:auto;transform-origin:left center;will-change:transform}
+.logo img{height:48px;width:auto;filter:drop-shadow(0 2px 8px rgba(0,0,0,.45))}
 
 /* Hero */
 .hero{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;color:var(--white);overflow:hidden;background:var(--navy)}
