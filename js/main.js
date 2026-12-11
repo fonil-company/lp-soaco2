@@ -173,6 +173,50 @@
   var citiesByState = window.SOACO_CITIES || {};
   var delivered = {}; /* último envio aceito por endpoint: evita lead duplicado ao reenviar */
 
+  /* Origem do anúncio, com os mesmos campos do script do Umbrella (cookies e storage gravados por ele).
+     O script não envia o lead: quem envia é o proxy, então a origem precisa ir junto aqui. */
+  var AD_IDS = ['utm_id', 'campaign_id', 'adset_id', 'ad_id', 'campaignid', 'adgroupid', 'creative'];
+  var AD_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+    'gclid', 'fbclid', 'gbraid', 'wbraid', 'ttclid'].concat(AD_IDS);
+
+  function cookie(name){
+    var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+    try{ return m ? decodeURIComponent(m[1]) : ''; }catch(e){ return ''; }
+  }
+  function savedTouch(read){
+    try{ return JSON.parse(read()).attr || {}; }catch(e){ return {}; }
+  }
+  function attribution(){
+    var now = {}, out = {}, query = new URLSearchParams(location.search);
+    AD_KEYS.forEach(function(k){ if(query.get(k)) now[k] = query.get(k); });
+    var last = savedTouch(function(){ return cookie('_umb_lt'); });
+    var first = savedTouch(function(){ return localStorage.getItem('_umb_ft'); });
+    /* IDs de anúncio vêm todos do mesmo clique, sem misturar campanhas */
+    var ids = [now, last, first].find(function(t){ return AD_IDS.some(function(k){ return t[k]; }); }) || {};
+    AD_KEYS.forEach(function(k){
+      var v = AD_IDS.indexOf(k) > -1 ? ids[k] : now[k] || last[k] || first[k];
+      if(v) out[k] = String(v).slice(0, 300);
+    });
+    ['_fbc', '_fbp'].forEach(function(k){ var v = cookie(k); if(v) out[k] = v.slice(0, 300); });
+    out.landingUrl = location.href.slice(0, 1000);
+    out.referrer = document.referrer.slice(0, 500);
+    return out;
+  }
+
+  /* Lead do Meta: uma vez por cadastro. O mesmo ID vai ao Umbrella, para o Meta juntar
+     os eventos se o CRM também enviar pelo servidor. */
+  var lead = null; /* {key, id, sent, pending} do último cadastro válido */
+  function newId(){
+    return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+  function trackLead(l){
+    if(l.sent || !window.fbq) return;
+    l.sent = true;
+    fbq('track', 'Lead', {}, {eventID: l.id});
+  }
+  /* Navegador que abre o WhatsApp na mesma aba: a página sai antes da resposta do CRM */
+  addEventListener('pagehide', function(){ if(lead && lead.pending) trackLead(lead); });
+
   /* Só os dígitos, sem 0 inicial e sem o +55 de números colados/autopreenchidos */
   function phoneDigits(value){
     var digits = value.replace(/\D/g, '').replace(/^0+/, '');
@@ -284,9 +328,14 @@
     submitButton.disabled = true;
     status.textContent = 'Enviando seus dados…';
 
-    function postLead(endpoint, payload){
-      var body = JSON.stringify(payload);
-      if(delivered[endpoint] === body) return Promise.resolve();
+    var leadKey = [nome, email, phone, cidade, uf, alt].join('|');
+    if(!lead || lead.key !== leadKey) lead = {key: leadKey, id: newId(), sent: false, pending: false};
+    var current = lead;
+    current.pending = true;
+
+    function postLead(endpoint, payload, extra){
+      if(delivered[endpoint] === leadKey) return Promise.resolve();
+      var body = JSON.stringify(Object.assign({}, extra, payload));
       return fetch(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -294,7 +343,8 @@
         keepalive: true
       }).then(function(response){
         if(!response.ok) throw new Error(endpoint + ' respondeu HTTP ' + response.status);
-        delivered[endpoint] = body;
+        delivered[endpoint] = leadKey;
+        trackLead(current); /* cadastro confirmado por um CRM */
       });
     }
 
@@ -307,7 +357,7 @@
         cidade: cidade,
         estado: uf,
         altura: alt
-      }),
+      }, Object.assign(attribution(), {event_id: current.id, browserEventId: current.id})),
       /* Fonil */
       postLead('/api/lead', {
         name: nome,
@@ -318,6 +368,7 @@
       })
     ]);
 
+    current.pending = false;
     var failures = deliveries.filter(function(result){ return result.status === 'rejected'; });
     failures.forEach(function(result){ console.error('[Leads] Falha no envio:', result.reason.message); });
     status.textContent = failures.length
