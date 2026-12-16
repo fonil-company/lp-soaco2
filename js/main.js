@@ -210,9 +210,10 @@
     return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
   }
   function trackLead(l){
-    if(l.sent || !window.fbq) return;
+    if(l.sent) return;
     l.sent = true;
-    fbq('track', 'Lead', {}, {eventID: l.id});
+    if(window.fbq) fbq('track', 'Lead', {}, {eventID: l.id});
+    if(window.adsLead) adsLead(l.id); /* Google Ads, mesmo ID para não contar em dobro */
   }
   /* Navegador que abre o WhatsApp na mesma aba: a página sai antes da resposta do CRM */
   addEventListener('pagehide', function(){ if(lead && lead.pending) trackLead(lead); });
